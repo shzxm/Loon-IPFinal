@@ -1,5 +1,5 @@
 (() => {
-  const title = 'IPFinal 代理检测';
+  const title = 'IPFinal · ipapi.is';
   const escape = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   let finished = false, timer;
   function end(htmlMessage) {
@@ -13,8 +13,8 @@
   if (!node) return fail('请从节点检测菜单运行');
   if (typeof setTimeout === 'function') timer = setTimeout(() => fail('请求超时 · 未收到 HTTP 状态码'), 13000);
   try {
-    $httpClient.get({url:'https://api.ipfinal.com/api/report', node, timeout:12,
-      headers:{'x-client':'ip-risk-client', Accept:'application/json'}}, (err,res,body) => {
+    $httpClient.get({url:'https://api.ipapi.is/', node, timeout:12,
+      headers:{Accept:'application/json'}}, (err,res,body) => {
       const status = Number(res && (res.status || res.statusCode));
       const prefix = status ? 'HTTP ' + status + ' · ' : '未收到 HTTP 状态码 · ';
       const reportError = msg => fail(prefix + msg);
@@ -27,7 +27,6 @@
         if (typeof raw === 'string') {
           try { json = JSON.parse(raw); } catch (_) { /* HTML 或空响应 */ }
         } else json = raw;
-        if (json && json.pow) return reportError('IPFinal 要求 PoW 验证，插件不执行验证，请使用官网');
         if (status && status !== 200) {
           const reasons = {403:'访问被拒绝',428:'未满足接口前置条件',429:'请求过于频繁'};
           return reportError(reasons[status] || (status >= 500 ? '服务端错误' : '接口未返回成功状态'));
@@ -35,15 +34,32 @@
         if (err) return reportError('节点请求失败：' + String(err.message || err.error || err.code || err).slice(0,160));
         if (raw == null || (typeof raw === 'string' && !raw.trim())) return reportError('响应正文为空');
         if (!json || typeof json !== 'object') return reportError(/^\s*</.test(raw) ? '收到网页而非 JSON' : 'JSON 解析失败');
-        const r = json.data || json;
+        if (json.error) return reportError(String(json.error).slice(0,160));
+        const r = json, g = r.location || {}, a = r.asn || {}, c = r.company || {};
         if (typeof r.ip !== 'string' || !r.ip) return reportError('响应缺少出口 IP');
-        const g = r.geo || {}, n = r.network || {}, risk = r.risk || {};
-        const flags = [['proxy','代理'],['vpn','VPN'],['tor','Tor'],['hosting','机房'],['residential','住宅']]
-          .filter(([k]) => [r,r.security,risk,n].some(o => o && (o[k] === true || o['is'+k[0].toUpperCase()+k.slice(1)] === true))).map(x=>x[1]);
-        const text = v => typeof v === 'object' ? (v && (v.label || v.name || v.type)) : v;
-        const join = a => a.map(text).filter(Boolean).join(' · ');
-        const rows = [['位置',join([g.country,g.region,g.city])],['ASN / 组织',join([n.asn,n.asOrg])],['ISP',n.isp],['类型',join([r.ipType,n.usageType,...flags])],['加权风险分',risk.weightedRiskScore],['风险等级',risk.level || risk.scamalyticsLabel]];
-        end('<h3>'+escape(r.ip)+'</h3>'+rows.map(([k,v])=>'<b>'+k+'</b>　'+escape(text(v) ?? '—')).join('<br>'));
+        const code = String(g.country_code || '').toUpperCase();
+        const flag = /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...code.split('').map(ch => 127397 + ch.charCodeAt(0))) : '🌐';
+        const join = values => values.filter(Boolean).join(' · ');
+        const types = [];
+        if (r.is_datacenter === true) types.push('机房');
+        if (r.is_mobile === true) types.push('移动');
+        if (r.is_residential === true || [c.type,a.type].includes('residential')) types.push('住宅');
+        if (!types.length && [c.type,a.type].includes('isp')) types.push('ISP（住宅属性未知）');
+        const rows = [
+          ['地区',join([g.country || code,g.state || g.region,g.city])],
+          ['ASN',join([a.asn && 'AS'+String(a.asn).replace(/^AS/i,''),a.org])],
+          ['ISP / 公司',c.name || a.org], ['公司类型',c.type], ['网络性质',join(types) || a.type],
+          ['机房',r.datacenter && r.datacenter.datacenter]
+        ];
+        const labels = {proxy:'代理',vpn:'VPN',tor:'Tor',abuser:'滥用',crawler:'爬虫',bogon:'保留地址',datacenter:'机房',mobile:'移动'};
+        const groups = [[],[],[]];
+        Object.keys(labels).forEach(k => {
+          const v = r['is_'+k];
+          groups[v === true ? 0 : v === false ? 1 : 2].push(labels[k]);
+        });
+        const tags = groups.map((items,i) => items.length ? ['🟠 已标记','⚪ 未标记','⚫ 未知'][i]+'　'+join(items) : '').filter(Boolean);
+        end('<h3>'+flag+' '+escape(r.ip)+'</h3>'+rows.map(([k,v])=>'<b>'+k+'</b>　'+escape(v || '—')).join('<br>')+
+          '<br><br><b>网络与风险标记</b><br>'+tags.join('<br>'));
       } catch (_) { reportError('报告字段格式异常'); }
     });
   } catch (_) { fail('无法发起请求'); }

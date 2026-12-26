@@ -1,9 +1,9 @@
 #!name=IPFinal 代理检测
-#!desc=查询当前节点出口、归属地、网络类型与风险评分（实验版）
+#!desc=数据源已切换至 ipapi.is，查询出口、归属地、网络类型与风险标记
 #!author=shzxm
-#!icon=https://ipfinal.com/favicon-96.png
+#!icon=https://ipapi.is/favicon.ico
 #!tag=节点检测
 #!system=iOS, iPadOS, macOS
 
 [Script]
-generic script-path=https://raw.githubusercontent.com/shzxm/Loon-IPFinal/main/IPFinal.js, timeout=15, tag=IPFinal 代理检测, img-url=https://ipfinal.com/favicon-96.png
+generic script-path=https://raw.githubusercontent.com/shzxm/Loon-IPFinal/main/IPFinal.js, timeout=15, tag=IPFinal 代理检测, img-url=https://ipapi.is/favicon.ico
