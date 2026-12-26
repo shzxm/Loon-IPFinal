@@ -9,13 +9,14 @@
     $done({title, htmlMessage});
   }
   function fail(reason) { end('<b>未取得检测报告</b><br>' + escape(reason)); }
-  const node = $environment.params && $environment.params.node;
-  if (!node) return fail('请从节点检测菜单运行');
+  const params = typeof $environment !== 'undefined' && $environment ? $environment.params : null;
+  const node = typeof params === 'string' ? params : params && params.node;
+  const opts = {url:'https://api.ipapi.is/', headers:{Accept:'application/json'}};
+  if (typeof node === 'string' && node.trim()) opts.node = node;
   if (typeof setTimeout === 'function') timer = setTimeout(() => fail('请求超时 · 未收到 HTTP 状态码'), 13000);
   try {
-    $httpClient.get({url:'https://api.ipapi.is/', node, timeout:12,
-      headers:{Accept:'application/json'}}, (err,res,body) => {
-      const status = Number(res && (res.status || res.statusCode));
+    $httpClient.get(opts, (err,res,body) => {
+      const status = (res && (Number(res.status) || Number(res.statusCode)));
       const prefix = status ? 'HTTP ' + status + ' · ' : '未收到 HTTP 状态码 · ';
       const reportError = msg => fail(prefix + msg);
       try {
@@ -58,7 +59,8 @@
           groups[v === true ? 0 : v === false ? 1 : 2].push(labels[k]);
         });
         const tags = groups.map((items,i) => items.length ? ['🟠 已标记','⚪ 未标记','⚫ 未知'][i]+'　'+join(items) : '').filter(Boolean);
-        end('<h3>'+flag+' '+escape(r.ip)+'</h3>'+rows.map(([k,v])=>'<b>'+k+'</b>　'+escape(v || '—')).join('<br>')+
+        end('<p style="text-align:center;font-family:-apple-system;font-size:large;font-weight:bold">'+flag+' '+escape(r.ip)+'</p>'+
+          (opts.node ? '' : '未指定节点，显示默认路由出口<br>')+rows.map(([k,v])=>'<b>'+k+'</b>　'+escape(v || '—')).join('<br>')+
           '<br><br><b>网络与风险标记</b><br>'+tags.join('<br>'));
       } catch (_) { reportError('报告字段格式异常'); }
     });
